@@ -13,9 +13,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { DatePicker, TimePicker } from "@/components/ui/date-time-picker";
 import { ToastViewport } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/users/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatDateLabel } from "@/lib/date";
 
 const PAGE_SIZE = 5;
 
@@ -33,6 +35,10 @@ export function EntityManagementPage({ config }) {
   const [loading, setLoading] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [secondaryFilter, setSecondaryFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("");
+  const [additionalFilters, setAdditionalFilters] = useState(() =>
+    Object.fromEntries((config.additionalFilters ?? []).map((filter) => [filter.key, "all"])),
+  );
   const [bulkStatusAction, setBulkStatusAction] = useState("none");
   const [toasts, setToasts] = useState([]);
 
@@ -57,7 +63,11 @@ export function EntityManagementPage({ config }) {
         const text = config.searchKeys.some((key) => String(item[key] ?? "").toLowerCase().includes(query.toLowerCase()));
         const statusMatch = status === "all" ? true : item[config.statusKey] === status;
         const secondaryMatch = secondaryFilter === "all" ? true : item[config.secondaryFilter.key] === secondaryFilter;
-        return text && statusMatch && secondaryMatch;
+        const dateMatch = config.dateFilter ? (dateFilter ? item[config.dateFilter.key] === dateFilter : true) : true;
+        const extraMatches = (config.additionalFilters ?? []).every((filter) =>
+          additionalFilters[filter.key] === "all" ? true : item[filter.key] === additionalFilters[filter.key],
+        );
+        return text && statusMatch && secondaryMatch && dateMatch && extraMatches;
       })
       .sort((a, b) => {
         const valueA = a[sort];
@@ -66,25 +76,31 @@ export function EntityManagementPage({ config }) {
         if (typeof valueA === "number" && typeof valueB === "number") return valueB - valueA;
         return String(valueA ?? "").localeCompare(String(valueB ?? ""), "az");
       });
-  }, [items, query, status, secondaryFilter, sort, config]);
+  }, [items, query, status, secondaryFilter, sort, config, additionalFilters, dateFilter]);
 
   const paginatedItems = filteredItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
   const allSelectedOnPage = paginatedItems.length > 0 && paginatedItems.every((item) => selected.includes(item.id));
   const secondaryOptions = Array.from(new Set(items.map((item) => item[config.secondaryFilter.key]).filter(Boolean)));
+  const extraFilterOptions = (config.additionalFilters ?? []).map((filter) => ({
+    ...filter,
+    options: Array.from(new Set(items.map((item) => item[filter.key]).filter(Boolean))),
+  }));
 
   const saveItem = (formData) => {
+    const normalizedData = normalizeFormData(formData, config, editingItem);
+
     if (editingItem) {
-      setItems((current) => current.map((item) => (item.id === editingItem.id ? { ...item, ...formData } : item)));
-      setActiveItem((current) => (current?.id === editingItem.id ? { ...current, ...formData } : current));
+      setItems((current) => current.map((item) => (item.id === editingItem.id ? { ...item, ...normalizedData } : item)));
+      setActiveItem((current) => (current?.id === editingItem.id ? { ...current, ...normalizedData } : current));
       showToast("success", "Məlumat uğurla yeniləndi", `${config.entityLabel} məlumatlarında dəyişiklik tətbiq olundu.`);
       return;
     }
 
     const newItem = {
-      ...formData,
+      ...normalizedData,
       id: Date.now(),
-      [config.timestampKey]: "Bu gün",
+      [config.timestampKey]: normalizedData[config.timestampKey] ?? "Bu gün",
     };
 
     setItems((current) => [newItem, ...current]);
@@ -157,7 +173,12 @@ export function EntityManagementPage({ config }) {
             <div className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-slate-50/80 p-4 lg:flex-row lg:items-center">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <Input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} className="pl-11" placeholder="Axtarış" />
+                <Input
+                  value={query}
+                  onChange={(e) => { setQuery(e.target.value); setPage(1); }}
+                  className="pl-11"
+                  placeholder={config.searchPlaceholder ?? "Axtarış"}
+                />
               </div>
               <div className="grid gap-3 sm:grid-cols-3 lg:w-[560px]">
                 <Select value={status} onValueChange={(value) => { setStatus(value); setPage(1); }}>
@@ -185,16 +206,41 @@ export function EntityManagementPage({ config }) {
             </div>
 
             {filtersOpen ? (
-              <div className="grid gap-3 rounded-[24px] border border-slate-200 bg-white p-4 md:grid-cols-3">
+              <div className="grid gap-3 rounded-[24px] border border-slate-200 bg-white p-4 md:grid-cols-2 xl:grid-cols-4">
                 <Select value={secondaryFilter} onValueChange={(value) => { setSecondaryFilter(value); setPage(1); }}>
                   <SelectTrigger><SelectValue placeholder={config.secondaryFilter.label} /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Hamısı</SelectItem>
+                    <SelectItem value="all">{config.secondaryFilter.allLabel ?? "Hamısı"}</SelectItem>
                     {secondaryOptions.map((option) => (
                       <SelectItem key={option} value={option}>{option}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {extraFilterOptions.map((filter) => (
+                  <Select
+                    key={filter.key}
+                    value={additionalFilters[filter.key] ?? "all"}
+                    onValueChange={(value) => {
+                      setAdditionalFilters((current) => ({ ...current, [filter.key]: value }));
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger><SelectValue placeholder={filter.label} /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{filter.allLabel ?? "Hamısı"}</SelectItem>
+                      {filter.options.map((option) => (
+                        <SelectItem key={option} value={option}>{option}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ))}
+                {config.dateFilter ? (
+                  <DatePicker
+                    value={dateFilter}
+                    onChange={(value) => { setDateFilter(value); setPage(1); }}
+                    placeholder={config.dateFilter.placeholder ?? config.dateFilter.label}
+                  />
+                ) : null}
                 <Select value={bulkStatusAction} onValueChange={setBulkStatusAction}>
                   <SelectTrigger><SelectValue placeholder="Toplu status seçin" /></SelectTrigger>
                   <SelectContent>
@@ -211,6 +257,8 @@ export function EntityManagementPage({ config }) {
                     setStatus("all");
                     setSort(config.defaultSort ?? config.columns[0]?.key ?? "id");
                     setSecondaryFilter("all");
+                    setDateFilter("");
+                    setAdditionalFilters(Object.fromEntries((config.additionalFilters ?? []).map((filter) => [filter.key, "all"])));
                     setBulkStatusAction("none");
                     setPage(1);
                   }}
@@ -302,10 +350,10 @@ export function EntityManagementPage({ config }) {
                       <tr>
                         <td colSpan={config.columns.length + 2} className="px-4 py-16 text-center">
                           <p className="text-base font-medium text-slate-900">
-                            {items.length ? "Heç bir nəticə tapılmadı" : `${config.entityLabel} üçün məlumat əlavə edilməyib`}
+                            {items.length ? (config.emptyFilteredTitle ?? "Heç bir nəticə tapılmadı") : `${config.entityLabel} üçün məlumat əlavə edilməyib`}
                           </p>
                           <p className="mt-2 text-sm text-slate-500">
-                            {items.length ? "Axtarış və filtr seçimlərini dəyişərək nəticələri yeniləyin." : `${config.addButtonLabel} ilə siyahını formalaşdırın.`}
+                            {items.length ? (config.emptyFilteredDescription ?? "Axtarış və filtr seçimlərini dəyişərək nəticələri yeniləyin.") : `${config.addButtonLabel} ilə siyahını formalaşdırın.`}
                           </p>
                         </td>
                       </tr>
@@ -369,6 +417,15 @@ function TableCell({ item, column }) {
     return <Badge variant={column.badgeMap?.[value] ?? "neutral"}>{value}</Badge>;
   }
 
+  if (column.type === "stacked") {
+    return (
+      <div>
+        <p className="font-medium text-slate-900">{item[column.key]}</p>
+        {column.subKey ? <p className="mt-1 text-xs text-slate-500">{item[column.subKey]}</p> : null}
+      </div>
+    );
+  }
+
   if (column.type === "toggle") {
     return <Switch checked={Boolean(item[column.key])} />;
   }
@@ -393,7 +450,7 @@ function EntityDetailCard({ item, config, onEdit }) {
       <CardContent className="space-y-5 p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="section-title">{config.entityLabel} məlumatı</p>
+            <p className="section-title">{item[config.detailTitleKey] ?? `${config.entityLabel} məlumatı`}</p>
             <p className="mt-1 text-sm text-slate-500">{config.detailDescription}</p>
           </div>
           <Badge variant={config.badgeMap?.[item[config.statusKey]] ?? "neutral"}>{item[config.statusKey]}</Badge>
@@ -449,25 +506,55 @@ function EntityFormDialog({ config, open, onOpenChange, initialItem, onSubmit, o
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[88vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{initialItem ? config.editTitle : config.createTitle}</DialogTitle>
           <DialogDescription>{config.formDescription}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="grid gap-4 md:grid-cols-2">
-            {config.formFields.map((field) => (
-              <div key={field.key} className={field.fullWidth ? "md:col-span-2" : ""}>
-                <Field
-                  field={field}
-                  value={form[field.key]}
-                  error={errors[field.key]}
-                  onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))}
-                />
-              </div>
-            ))}
-          </div>
+          {config.formSections?.length ? (
+            <div className="space-y-4">
+              {config.formSections.map((section) => (
+                <div key={section.title} className="rounded-[24px] border border-slate-200 bg-slate-50/70 p-4">
+                  <div className="mb-4">
+                    <p className="text-sm font-semibold text-slate-900">{section.title}</p>
+                    {section.description ? <p className="mt-1 text-sm text-slate-500">{section.description}</p> : null}
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {section.fields.map((fieldKey) => {
+                      const field = config.formFields.find((item) => item.key === fieldKey);
+                      if (!field) return null;
+
+                      return (
+                        <div key={field.key} className={field.fullWidth ? "md:col-span-2" : ""}>
+                          <Field
+                            field={field}
+                            value={form[field.key]}
+                            error={errors[field.key]}
+                            onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {config.formFields.map((field) => (
+                <div key={field.key} className={field.fullWidth ? "md:col-span-2" : ""}>
+                  <Field
+                    field={field}
+                    value={form[field.key]}
+                    error={errors[field.key]}
+                    onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-3">
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>Ləğv et</Button>
@@ -492,6 +579,10 @@ function Field({ field, value, error, onChange }) {
             ))}
           </SelectContent>
         </Select>
+      ) : field.type === "date" ? (
+        <DatePicker value={value} onChange={onChange} placeholder={field.placeholder ?? field.label} />
+      ) : field.type === "time" ? (
+        <TimePicker value={value} onChange={onChange} placeholder={field.placeholder ?? field.label} />
       ) : field.type === "textarea" ? (
         <Textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} />
       ) : field.type === "switch" ? (
@@ -506,4 +597,18 @@ function Field({ field, value, error, onChange }) {
       {error ? <p className="text-xs text-rose-600">{error}</p> : null}
     </div>
   );
+}
+
+function normalizeFormData(formData, config, initialItem) {
+  const normalized = { ...formData };
+
+  if (normalized.date) {
+    normalized.displayDate = formatDateLabel(normalized.date);
+  }
+
+  if (config.timestampKey && !normalized[config.timestampKey] && initialItem?.[config.timestampKey]) {
+    normalized[config.timestampKey] = initialItem[config.timestampKey];
+  }
+
+  return normalized;
 }

@@ -1,13 +1,15 @@
 import { motion } from "framer-motion";
-import { BarChart3, Bell, ChevronLeft, ClipboardList, LayoutDashboard, Package, PanelLeft, Settings2, ShieldCheck, ShoppingCart, UsersRound, X } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { BarChart3, BellRing, BriefcaseBusiness, CalendarDays, ChevronLeft, ClipboardList, LayoutDashboard, MapPinned, PanelLeft, Settings2, ShieldCheck, UsersRound, X } from "lucide-react";
+import { NavLink, useNavigate } from "react-router-dom";
 import { navGroups } from "@/data/mock";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const icons = { LayoutDashboard, UsersRound, ShoppingCart, Package, BarChart3, Bell, ShieldCheck, ClipboardList, Settings2 };
+const icons = { LayoutDashboard, BriefcaseBusiness, CalendarDays, UsersRound, MapPinned, BarChart3, BellRing, ShieldCheck, ClipboardList, Settings2 };
 
 export function AppSidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) {
+  const navigate = useNavigate();
+
   return (
     <>
       <div className={cn("fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-sm lg:hidden", mobileOpen ? "block" : "hidden")} onClick={() => setMobileOpen(false)} />
@@ -18,7 +20,7 @@ export function AppSidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen 
           "fixed inset-y-0 left-0 z-50 hidden flex-col border-r border-slate-200/80 bg-white px-4 py-5 lg:flex",
         )}
       >
-        <SidebarBody collapsed={collapsed} setCollapsed={setCollapsed} />
+        <SidebarBody collapsed={collapsed} setCollapsed={setCollapsed} onFooterAction={() => navigate("/calendar")} />
       </motion.aside>
       <motion.aside
         initial={{ x: "-100%" }}
@@ -39,7 +41,7 @@ export function AppSidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen 
   );
 }
 
-function SidebarBody({ collapsed, setCollapsed }) {
+function SidebarBody({ collapsed, setCollapsed, onFooterAction }) {
   return (
     <>
       <div className="mb-8 flex items-center justify-between px-1">
@@ -54,12 +56,12 @@ function SidebarBody({ collapsed, setCollapsed }) {
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Sistem</p>
           {!collapsed ? (
             <>
-              <h4 className="text-sm font-semibold text-slate-900">İdarəetmə paneli</h4>
-              <p className="text-xs leading-5 text-slate-500">Əsas əməliyyatlara sürətli keçid və gündəlik nəzarət üçün qısa yol.</p>
-              <Button variant="secondary" className="mt-2 w-full">Ətraflı bax</Button>
+              <h4 className="text-sm font-semibold text-slate-900">Görüş mərkəzi</h4>
+              <p className="text-xs leading-5 text-slate-500">Bu günün görüş axını, təsdiqlər və otaq istifadəsi üçün sürətli əməliyyat sahəsi.</p>
+              <Button variant="secondary" className="mt-2 w-full" onClick={onFooterAction}>Bugünkü plan</Button>
             </>
           ) : (
-            <Button size="icon" variant="secondary" className="mx-auto mt-2">+</Button>
+            <Button size="icon" variant="secondary" className="mx-auto mt-2" onClick={onFooterAction}>+</Button>
           )}
         </div>
       </div>
@@ -71,12 +73,12 @@ function Brand({ collapsed }) {
   return (
     <div className="flex items-center gap-3">
       <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-base font-semibold text-white">
-        N
+        M
       </div>
       {!collapsed ? (
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-400">Admin Panel</p>
-          <h2 className="text-lg font-semibold tracking-[-0.03em] text-slate-950">Nova Panel</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-400">Meeting Admin</p>
+          <h2 className="text-lg font-semibold tracking-[-0.03em] text-slate-950">MeetFlow Panel</h2>
         </div>
       ) : null}
     </div>

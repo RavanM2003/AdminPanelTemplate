@@ -1,4 +1,5 @@
-import { BellRing, Lock, Palette, ShieldCheck, UserCircle2 } from "lucide-react";
+import { useState } from "react";
+import { BellRing, Clock3, Lock, ShieldCheck, UserCircle2 } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -8,27 +9,61 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { ToastViewport } from "@/components/ui/toast";
+import { useToastManager } from "@/hooks/use-toast-manager";
 import { settingsSections } from "@/data/mock";
 
 export function SettingsPage() {
-  const profile = settingsSections.profile;
+  const { toasts, showToast, dismissToast } = useToastManager();
+  const [profile, setProfile] = useState(settingsSections.profile);
+  const [scheduling, setScheduling] = useState(settingsSections.scheduling);
+  const [profileToggles, setProfileToggles] = useState({
+    dailySummary: true,
+    approvalAlerts: false,
+    locationPush: true,
+  });
+  const [planningRules, setPlanningRules] = useState({
+    backToBack: false,
+    clientApproval: true,
+    weekendWarning: true,
+    autoReschedule: true,
+  });
+  const [notificationChannels, setNotificationChannels] = useState({
+    email: true,
+    panel: true,
+    sms: false,
+  });
+  const [notificationRules, setNotificationRules] = useState({
+    oneHourReminder: true,
+    instantLocationUpdate: true,
+    cancelledFollowUp: true,
+  });
+  const [securityRules, setSecurityRules] = useState({
+    twoFactor: true,
+    newDevice: true,
+    sessionLimit: true,
+    fullLogs: true,
+    locationApproval: true,
+    extraConfirm: false,
+  });
 
   return (
     <PageShell>
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} />
       <PageHeader
         eyebrow="Sistem ayarları"
-        meta="Modul konfiqurasiya"
-        title="Profil, təhlükəsizlik və sistem tənzimləmələri"
-        description="Əsas hesab məlumatlarını, bildiriş seçimlərini və sistem davranışlarını bu bölmədən yönləndirin."
-        action={<Button variant="primary">Dəyişiklikləri yadda saxla</Button>}
+        meta="Scheduling qaydaları"
+        title="Profil, bildiriş və görüş qaydaları"
+        description="Profil məlumatlarını, notification seçimlərini, iş saatlarını, standart görüş müddətini və təhlükəsizlik siyasətlərini bu bölmədən idarə edin."
+        action={<Button variant="primary" onClick={() => showToast("success", "Ayarlar yadda saxlanıldı", "Bütün dəyişikliklər cari frontend sessiyasında tətbiq olundu.")}>Dəyişiklikləri yadda saxla</Button>}
       />
 
       <Tabs defaultValue="profile" className="space-y-4">
         <TabsList>
           <TabsTrigger value="profile">Profil</TabsTrigger>
-          <TabsTrigger value="security">Təhlükəsizlik</TabsTrigger>
+          <TabsTrigger value="scheduling">Planlama</TabsTrigger>
           <TabsTrigger value="notifications">Bildirişlər</TabsTrigger>
-          <TabsTrigger value="appearance">Görünüş</TabsTrigger>
+          <TabsTrigger value="security">Təhlükəsizlik</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile" className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
@@ -36,38 +71,72 @@ export function SettingsPage() {
             <CardContent className="space-y-5 p-6">
               <SectionTitle icon={UserCircle2} title="Profil ayarları" />
               <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Ad və soyad"><Input defaultValue={profile.fullName} /></Field>
-                <Field label="Vəzifə"><Input defaultValue={profile.title} /></Field>
-                <Field label="E-poçt"><Input defaultValue={profile.email} /></Field>
-                <Field label="Telefon"><Input defaultValue={profile.phone} /></Field>
+                <Field label="Ad və soyad"><Input value={profile.fullName} onChange={(e) => setProfile((current) => ({ ...current, fullName: e.target.value }))} /></Field>
+                <Field label="Vəzifə"><Input value={profile.title} onChange={(e) => setProfile((current) => ({ ...current, title: e.target.value }))} /></Field>
+                <Field label="E-poçt"><Input value={profile.email} onChange={(e) => setProfile((current) => ({ ...current, email: e.target.value }))} /></Field>
+                <Field label="Telefon"><Input value={profile.phone} onChange={(e) => setProfile((current) => ({ ...current, phone: e.target.value }))} /></Field>
                 <div className="md:col-span-2">
-                  <Field label="Haqqında"><Textarea defaultValue={profile.bio} /></Field>
+                  <Field label="Haqqında"><Textarea value={profile.bio} onChange={(e) => setProfile((current) => ({ ...current, bio: e.target.value }))} /></Field>
                 </div>
               </div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="space-y-4 p-6">
-              <SectionTitle icon={Palette} title="Sistem seçimləri" />
+              <SectionTitle icon={Clock3} title="Profilə bağlı əməliyyat seçimləri" />
               <div className="space-y-3">
-                {[
-                  "Kompakt menyu görünüşü",
-                  "Cədvəllərdə sıx sətir aralığı",
-                  "Əsas səhifədə qısa xülasə kartları",
-                ].map((item, index) => (
-                  <div key={item} className="flex items-center justify-between rounded-[20px] border border-slate-200 bg-slate-50/80 px-4 py-3">
-                    <p className="text-sm font-medium text-slate-900">{item}</p>
-                    <Switch defaultChecked={index !== 1} />
-                  </div>
-                ))}
+                <ToggleRow label="Mənim görüşlərim üçün gündəlik xülasə" checked={profileToggles.dailySummary} onCheckedChange={(checked) => setProfileToggles((current) => ({ ...current, dailySummary: checked }))} />
+                <ToggleRow label="Təsdiq gözləyən görüşlər üçün operativ xəbərdarlıq" checked={profileToggles.approvalAlerts} onCheckedChange={(checked) => setProfileToggles((current) => ({ ...current, approvalAlerts: checked }))} />
+                <ToggleRow label="Məkan dəyişdikdə dərhal push bildirişi" checked={profileToggles.locationPush} onCheckedChange={(checked) => setProfileToggles((current) => ({ ...current, locationPush: checked }))} />
               </div>
-              <div className="rounded-[22px] border border-slate-200 bg-slate-50 p-4">
-                <p className="text-sm font-semibold text-slate-900">İnterfeys görünüşü</p>
-                <p className="mt-2 text-sm leading-6 text-slate-500">Açıq tema standart görünüş kimi aktivdir və gələcək fərdiləşdirmələr üçün hazır saxlanılır.</p>
-                <div className="mt-4 flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3">
-                  <span className="text-sm font-medium text-slate-900">Açıq tema</span>
-                  <Switch defaultChecked />
-                </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="scheduling" className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+          <Card>
+            <CardContent className="space-y-5 p-6">
+              <SectionTitle icon={Clock3} title="İş saatları və zaman zonası" />
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Timezone"><Input value={scheduling.timezone} onChange={(e) => setScheduling((current) => ({ ...current, timezone: e.target.value }))} /></Field>
+                <Field label="Standart görüş müddəti"><Input value={scheduling.defaultDuration} onChange={(e) => setScheduling((current) => ({ ...current, defaultDuration: e.target.value }))} /></Field>
+                <Field label="İşə başlama saatı"><Input value={scheduling.workStart} onChange={(e) => setScheduling((current) => ({ ...current, workStart: e.target.value }))} /></Field>
+                <Field label="İşin bitmə saatı"><Input value={scheduling.workEnd} onChange={(e) => setScheduling((current) => ({ ...current, workEnd: e.target.value }))} /></Field>
+                <Field label="Buffer vaxtı"><Input value={scheduling.buffer} onChange={(e) => setScheduling((current) => ({ ...current, buffer: e.target.value }))} /></Field>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="space-y-4 p-6">
+              <SectionTitle icon={Clock3} title="Planlama qaydaları" />
+              <div className="space-y-3">
+                <ToggleRow label="Back-to-back görüşlərə icazə ver" checked={planningRules.backToBack} onCheckedChange={(checked) => setPlanningRules((current) => ({ ...current, backToBack: checked }))} />
+                <ToggleRow label="Müştəri görüşləri üçün təsdiq tələb et" checked={planningRules.clientApproval} onCheckedChange={(checked) => setPlanningRules((current) => ({ ...current, clientApproval: checked }))} />
+                <ToggleRow label="Həftəsonu planlama üçün xəbərdarlıq göstər" checked={planningRules.weekendWarning} onCheckedChange={(checked) => setPlanningRules((current) => ({ ...current, weekendWarning: checked }))} />
+                <ToggleRow label="Ləğv olunan görüşlər üçün avtomatik reschedule təklifi" checked={planningRules.autoReschedule} onCheckedChange={(checked) => setPlanningRules((current) => ({ ...current, autoReschedule: checked }))} />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="notifications" className="grid gap-4 lg:grid-cols-2">
+          <SettingCard
+            icon={BellRing}
+            title="Bildiriş kanalları"
+            items={[
+              { label: "Email xatırlatmaları", checked: notificationChannels.email, key: "email" },
+              { label: "Panel daxilində xəbərdarlıq", checked: notificationChannels.panel, key: "panel" },
+              { label: "Təcili hallarda SMS", checked: notificationChannels.sms, key: "sms" },
+            ]}
+            onToggle={(key, checked) => setNotificationChannels((current) => ({ ...current, [key]: checked }))}
+          />
+          <Card>
+            <CardContent className="space-y-4 p-6">
+              <SectionTitle icon={BellRing} title="Notification qaydaları" />
+              <div className="space-y-3">
+                <ToggleRow label="Görüşdən 1 saat əvvəl xatırlatma" checked={notificationRules.oneHourReminder} onCheckedChange={(checked) => setNotificationRules((current) => ({ ...current, oneHourReminder: checked }))} />
+                <ToggleRow label="Məkan dəyişəndə dərhal bildiriş" checked={notificationRules.instantLocationUpdate} onCheckedChange={(checked) => setNotificationRules((current) => ({ ...current, instantLocationUpdate: checked }))} />
+                <ToggleRow label="Ləğv olunmuş görüş üçün follow-up mesajı" checked={notificationRules.cancelledFollowUp} onCheckedChange={(checked) => setNotificationRules((current) => ({ ...current, cancelledFollowUp: checked }))} />
               </div>
             </CardContent>
           </Card>
@@ -78,70 +147,22 @@ export function SettingsPage() {
             icon={Lock}
             title="Giriş siyasəti"
             items={[
-              { label: "İki addımlı doğrulama", enabled: true },
-              { label: "Yeni cihaz bildirişi", enabled: true },
-              { label: "IP məhdudiyyəti", enabled: false },
+              { label: "İki addımlı doğrulama", checked: securityRules.twoFactor, key: "twoFactor" },
+              { label: "Yeni cihaz bildirişi", checked: securityRules.newDevice, key: "newDevice" },
+              { label: "Sessiya vaxt limiti", checked: securityRules.sessionLimit, key: "sessionLimit" },
             ]}
+            onToggle={(key, checked) => setSecurityRules((current) => ({ ...current, [key]: checked }))}
           />
           <SettingCard
             icon={ShieldCheck}
-            title="Rol və icazələr"
+            title="Audit və səlahiyyətlər"
             items={[
-              { label: "Həssas bölmələr üçün təsdiq", enabled: true },
-              { label: "Audit izi saxlanılsın", enabled: true },
-              { label: "Dinamik rol şablonları", enabled: false },
+              { label: "Bütün görüş dəyişiklikləri loglansın", checked: securityRules.fullLogs, key: "fullLogs" },
+              { label: "Məkan dəyişiklikləri üçün təsdiq axını", checked: securityRules.locationApproval, key: "locationApproval" },
+              { label: "Həssas modullarda əlavə təsdiq", checked: securityRules.extraConfirm, key: "extraConfirm" },
             ]}
+            onToggle={(key, checked) => setSecurityRules((current) => ({ ...current, [key]: checked }))}
           />
-        </TabsContent>
-
-        <TabsContent value="notifications" className="grid gap-4 lg:grid-cols-2">
-          <SettingCard
-            icon={BellRing}
-            title="Bildiriş kanalları"
-            items={[
-              { label: "E-poçt xəbərdarlıqları", enabled: true },
-              { label: "Sistem daxilində push", enabled: true },
-              { label: "Gündəlik xülasə", enabled: false },
-            ]}
-          />
-          <Card>
-            <CardContent className="space-y-4 p-6">
-              <SectionTitle icon={BellRing} title="Bildiriş qaydaları" />
-              <div className="space-y-3">
-                {["Kritik risk siqnalları", "Yeni istifadəçi dəvətləri", "Həftəlik rəhbər xülasəsi"].map((item) => (
-                  <div key={item} className="flex items-center justify-between rounded-[20px] border border-slate-200 bg-slate-50/80 px-4 py-3">
-                    <p className="text-sm font-medium text-slate-900">{item}</p>
-                    <Switch defaultChecked />
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="appearance" className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-          <SettingCard
-            icon={Palette}
-            title="İnterfeys tərcihləri"
-            items={[
-              { label: "Yumşaq keçid animasiyaları", enabled: true },
-              { label: "Sidebar yığcam görünüşü", enabled: true },
-              { label: "Qabaqcıl sıx iş rejimi", enabled: false },
-            ]}
-          />
-          <Card>
-            <CardContent className="space-y-4 p-6">
-              <SectionTitle icon={Palette} title="Sistem üstünlükləri" />
-              <div className="grid gap-3 md:grid-cols-2">
-                {["Rəng tərcihləri", "Komponent ölçüləri", "Sidebar davranışı", "Cədvəl görünüşü"].map((item) => (
-                  <div key={item} className="rounded-[20px] border border-slate-200 bg-white p-4">
-                    <p className="font-medium text-slate-900">{item}</p>
-                    <p className="mt-2 text-sm text-slate-500">Bu bölmə sistem davranışlarını və gələcək fərdiləşdirmə seçimlərini toplamaq üçün nəzərdə tutulub.</p>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
         </TabsContent>
       </Tabs>
     </PageShell>
@@ -170,17 +191,23 @@ function Field({ label, children }) {
   );
 }
 
-function SettingCard({ icon, title, items }) {
+function ToggleRow({ label, checked, onCheckedChange }) {
+  return (
+    <div className="flex items-center justify-between rounded-[20px] border border-slate-200 bg-slate-50/80 px-4 py-3">
+      <p className="text-sm font-medium text-slate-900">{label}</p>
+      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  );
+}
+
+function SettingCard({ icon, title, items, onToggle }) {
   return (
     <Card>
       <CardContent className="space-y-4 p-6">
         <SectionTitle icon={icon} title={title} />
         <div className="space-y-3">
           {items.map((item) => (
-            <div key={item.label} className="flex items-center justify-between rounded-[20px] border border-slate-200 bg-slate-50/80 px-4 py-3">
-              <p className="text-sm font-medium text-slate-900">{item.label}</p>
-              <Switch defaultChecked={item.enabled} />
-            </div>
+            <ToggleRow key={item.label} label={item.label} checked={item.checked} onCheckedChange={(checked) => onToggle(item.key, checked)} />
           ))}
         </div>
       </CardContent>
